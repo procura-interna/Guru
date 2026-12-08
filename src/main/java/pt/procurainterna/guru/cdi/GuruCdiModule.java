@@ -3,6 +3,8 @@ package pt.procurainterna.guru.cdi;
 import java.io.IOException;
 import java.time.LocalDate;
 
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import org.apache.hc.client5.http.classic.HttpClient;
 import org.jdbi.v3.core.Jdbi;
 import org.quartz.Scheduler;
@@ -49,6 +51,7 @@ public class GuruCdiModule extends AbstractModule {
     bind(CDIProvider.class).to(GuiceCDIProvider.class);
     bind(Gson.class).toInstance(gson());
     bind(Scheduler.class).toProvider(SchedulerProvider.class).in(Singleton.class);
+    bind(ScheduledExecutorService.class).toInstance(Executors.newSingleThreadScheduledExecutor());
     bind(GuildInitialRoleRepository.class).to(JdbiGuildInitialRoleRepository.class);
     bind(DbInitializer.class).to(DefaultDbInitializer.class);
     bind(HttpClient.class).toProvider(HttpClientProvider.class).in(Singleton.class);
@@ -58,6 +61,7 @@ public class GuruCdiModule extends AbstractModule {
   }
 
   private Gson gson() {
+
     final GsonBuilder builder = new GsonBuilder();
 
     builder.registerTypeAdapter(LocalDate.class, new TypeAdapter<LocalDate>() {
