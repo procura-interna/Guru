@@ -23,11 +23,18 @@ public class EntryPointSlashCommandConsumer implements Consumer<SlashCommandInte
     this.injector = injector;
   }
 
+  /**
+   * Handles incoming slash command interactions by deferring the reply and dispatching to the
+   * matching command handler.
+   *
+   * @param event the JDA slash command interaction event
+   */
   @Override
   public void accept(SlashCommandInteractionEvent event) {
     final String commandName = event.getName();
+    final boolean ephemeral = "setrole".equals(commandName);
 
-    event.deferReply().queue(hook -> {
+    event.deferReply(ephemeral).queue(hook -> {
       switch (commandName) {
         case "setrole":
           final SetRoleCommand setRoleCommand = injector.getInstance(SetRoleCommand.class);
