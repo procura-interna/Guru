@@ -11,15 +11,18 @@ import org.slf4j.LoggerFactory;
 
 import com.google.inject.Guice;
 import com.google.inject.Injector;
-import com.zaxxer.hikari.HikariConfig;
-import com.zaxxer.hikari.HikariDataSource;
 
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
+import net.dv8tion.jda.api.requests.GatewayIntent;
 import pt.procurainterna.guru.cdi.GuruCdiModule;
 import pt.procurainterna.guru.jda.events.EntryPointEventListener;
 import pt.procurainterna.guru.jda.events.EntryPointSlashCommandConsumer;
+import pt.procurainterna.guru.kickmusicbot.KickMusicBotHandler;
+import pt.procurainterna.guru.leetcode.LCDailyChallengeScheduler;
+import pt.procurainterna.guru.persistance.DbInitializer;
 import pt.procurainterna.guru.persistance.JdbcConfig;
+import pt.procurainterna.guru.persistance.hikari.ConfigToHikariDataSource;
 
 public class GuruBot {
 
@@ -31,14 +34,21 @@ public class GuruBot {
 
     final Jdbi jdbi = jdbi(parameters.jdbcConfig);
 
-    final Injector injector = Guice.createInjector(new GuruCdiModule(jdbi));
-
-    final EntryPointEventListener entryPointEventListener =
-        new EntryPointEventListener(() -> future.complete(null),
-            new EntryPointSlashCommandConsumer(injector), new GuildReadyListener());
 
     final JDA jda = JDABuilder.createDefault(parameters.apiToken)
-        .addEventListeners(entryPointEventListener).build();
+        .enableIntents(GatewayIntent.GUILD_MEMBERS)
+        .addEventListeners(new GuildReadyListener()).build();
+    final Injector injector = Guice.createInjector(new GuruCdiModule(jdbi, jda));
+
+
+    injector.getInstance(DbInitializer.class).initialize();
+    final EntryPointEventListener entryPointEventListener =
+        new EntryPointEventListener(() -> future.complete(null),
+            new EntryPointSlashCommandConsumer(injector),
+            injector.getInstance(KickMusicBotHandler.class));
+    jda.addEventListener(entryPointEventListener, injector.getInstance(NewMemberEventListener.class));
+
+    injector.getInstance(LCDailyChallengeScheduler.class).schedule();
 
     future.whenComplete((ok, ex) -> {
       if (ex != null) {
@@ -53,18 +63,9 @@ public class GuruBot {
   }
 
   private Jdbi jdbi(JdbcConfig jdbcConfig) {
-    final DataSource dataSource = dataSource(jdbcConfig);
+    final DataSource dataSource = new ConfigToHikariDataSource().dataSource(jdbcConfig);
 
     return Jdbi.create(dataSource);
   }
 
-  private DataSource dataSource(JdbcConfig jdbcConfig) {
-    final HikariConfig config = new HikariConfig();
-    config.setJdbcUrl(jdbcConfig.url);
-    config.setUsername(jdbcConfig.user);
-    config.setPassword(jdbcConfig.password);
-    config.setDriverClassName(jdbcConfig.driverClassName);
-
-    return new HikariDataSource(config);
-  }
 }
