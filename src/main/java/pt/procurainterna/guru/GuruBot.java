@@ -14,9 +14,11 @@ import com.google.inject.Injector;
 
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
+import net.dv8tion.jda.api.requests.GatewayIntent;
 import pt.procurainterna.guru.cdi.GuruCdiModule;
 import pt.procurainterna.guru.jda.events.EntryPointEventListener;
 import pt.procurainterna.guru.jda.events.EntryPointSlashCommandConsumer;
+import pt.procurainterna.guru.kickmusicbot.KickMusicBotHandler;
 import pt.procurainterna.guru.leetcode.LCDailyChallengeScheduler;
 import pt.procurainterna.guru.persistance.DbInitializer;
 import pt.procurainterna.guru.persistance.JdbcConfig;
@@ -34,14 +36,17 @@ public class GuruBot {
 
 
     final JDA jda = JDABuilder.createDefault(parameters.apiToken)
+        .enableIntents(GatewayIntent.GUILD_MEMBERS)
         .addEventListeners(new GuildReadyListener()).build();
     final Injector injector = Guice.createInjector(new GuruCdiModule(jdbi, jda));
 
 
     injector.getInstance(DbInitializer.class).initialize();
-    final EntryPointEventListener entryPointEventListener = new EntryPointEventListener(
-        () -> future.complete(null), new EntryPointSlashCommandConsumer(injector));
-    jda.addEventListener(entryPointEventListener);
+    final EntryPointEventListener entryPointEventListener =
+        new EntryPointEventListener(() -> future.complete(null),
+            new EntryPointSlashCommandConsumer(injector),
+            injector.getInstance(KickMusicBotHandler.class));
+    jda.addEventListener(entryPointEventListener, injector.getInstance(NewMemberEventListener.class));
 
     injector.getInstance(LCDailyChallengeScheduler.class).schedule();
 
